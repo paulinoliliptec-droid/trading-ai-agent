@@ -1,73 +1,80 @@
 # Trading AI Agent
 
-Investigação quantitativa e **paper trading** autónomo para Forex (EUR/USD) e cripto (BTC/USD), em Python.
+Quantitative research and autonomous **paper trading** for Forex (EUR/USD) and crypto (BTC/USD), in Python.
 
-> **Só simulação.** Não existe nenhum caminho no código para enviar ordens reais: o único executor é a conta
-> virtual (`PaperAccount`), e o motor recusa qualquer outro. Nada aqui é aconselhamento financeiro.
+> **Simulation only.** There is no path in the code that sends real orders: the only executor is the virtual
+> account (`PaperAccount`), and the engine refuses any other. Nothing here is financial advice.
 
-**Estado (22/10/2026):** a infraestrutura de investigação e de operação está pronta e testada; a investigação da
-fase 2 **não encontrou vantagem estatística líquida** em nenhuma configuração, por isso não há modelo aprovado e o
-agente corre em modo de observação. Detalhe em [RELATORIO.md](RELATORIO.md).
+**Status (22/10/2026):** the research and operations infrastructure is ready and tested; the phase 2 research
+**found no net statistical edge** in any configuration, so no model is approved and the agent runs in observation
+mode. Details in [RELATORIO.md](RELATORIO.md) (in Portuguese).
 
-## O que faz
+## What it does
 
-1. **Dados reais** com qualidade verificada: EUR/USD da Dukascopy (velas horárias com bid e ask), BTC/USD da
-   Coinbase (1 h e 15 min); reamostragem para 4 h e 1 d sem inventar velas.
-2. **Features sem fuga de informação** (v1 e v2: regimes, volatilidade realizada, liquidez, custo em ATR) e
-   rótulos **triple-barrier**.
-3. **Experiências comparáveis**: modelos A (regras), B (XGBoost), C (GRU) e D (ensemble validado), em walk-forward
-   com treino, validação, calibração e teste separados por embargo; seleção pré-registada só no período de
-   desenvolvimento; teste final apenas reportado; bootstrap por blocos, Monte Carlo e análise por regime.
-4. **Backtest cronológico** vela a vela através da MESMA conta virtual da operação (custos, gaps, margem).
-5. **Agente persistente**: preço → última vela fechada → inferência com modelo versionado → risco → ordem simulada
-   → gestão de posições → registos → notificações; recupera de falhas, não duplica depois de reinícios.
-6. **Risco independente** com a última palavra e kill switch partilhado entre agente, API e Telegram.
+1. **Real data** with verified quality: EUR/USD from Dukascopy (hourly candles with bid and ask), BTC/USD from
+   Coinbase (1 h and 15 min); resampling to 4 h and 1 d without inventing candles.
+2. **Features without information leakage** (v1 and v2: regimes, realised volatility, liquidity, cost in ATR) and
+   **triple-barrier** labels.
+3. **Comparable experiments**: models A (rules), B (XGBoost), C (GRU) and D (validated ensemble), in walk-forward
+   with training, validation, calibration and test separated by an embargo; pre-registered selection only on the
+   development period; the final test is only reported; block bootstrap, Monte Carlo and per-regime analysis.
+4. **Chronological backtest**, candle by candle, through the SAME virtual account used in operation (costs, gaps,
+   margin).
+5. **Persistent agent**: price → last closed candle → inference with a versioned model → risk → simulated order
+   → position management → logs → notifications; recovers from failures and does not duplicate after restarts.
+6. **Independent risk layer** that has the final say, and a kill switch shared between the agent, the API and
+   Telegram.
 
-## Começar
+## Getting started
+
+The script options are in Portuguese (for example `--so` means "only", `--btc-desde` "BTC since", `--experiencia` "experiment",
+`--dias` "days").
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,nn]"
-cp .env.example .env                                   # nada é obrigatório para investigar
-python scripts/fetch_data.py                           # EUR/USD (Dukascopy) e BTC/USD (Coinbase), 1 h
+cp .env.example .env                                   # nothing is required for research
+python scripts/fetch_data.py                           # EUR/USD (Dukascopy) and BTC/USD (Coinbase), 1 h
 python scripts/fetch_data.py --so BTC/USD --timeframe 15m --btc-desde 2024-10-01
-python scripts/run_experiments.py                      # grelha completa (cerca de 45 min em 4 CPU)
-python scripts/report_fase2.py                         # tabelas em docs/research-results-fase2-tabelas.md
-python scripts/train_model.py --experiencia BTCUSD_4h_h12_tp2_sl1_v2   # grava o modelo com o estado de aprovação
-python scripts/run_agent.py --symbol BTC/USD           # agente contínuo (observação se o modelo não for aprovado)
-python scripts/capital_check.py                        # 100 € chegam para cada mercado?
+python scripts/run_experiments.py                      # full grid (about 45 min on 4 CPUs)
+python scripts/report_fase2.py                         # tables in docs/research-results-fase2-tabelas.md
+python scripts/train_model.py --experiencia BTCUSD_4h_h12_tp2_sl1_v2   # saves the model with its approval status
+python scripts/run_agent.py --symbol BTC/USD           # continuous agent (observation if the model is not approved)
+python scripts/capital_check.py                        # is €100 enough for each market?
 pytest -q
-uvicorn apps.api.main:app --port 8080                  # API e painel
+uvicorn apps.api.main:app --port 8080                  # API and dashboard
 ```
 
-### Modo de observação com Atlas e Telegram (operação pessoal)
+### Observation mode with Atlas and Telegram (personal operation)
 
 ```bash
-atlas auth login && scripts/atlas_setup.sh             # utilizador readWrite@trading_agent e MONGODB_URI no .env
+atlas auth login && scripts/atlas_setup.sh             # readWrite@trading_agent user and MONGODB_URI in .env
 python scripts/mongo_init.py && python scripts/tenant_init.py
-python scripts/run_agent.py --symbol BTC/USD           # observação por omissão: decide e regista, não abre posições
-python scripts/run_telegram_bot.py                     # UMA instância por bot; sai se houver webhook ou outro consumidor
-docker compose --profile telegram up -d                # o mesmo em contentores, com o Atlas (sem MongoDB local)
-python scripts/observation_report.py --dias 5          # relatório do teste de cinco dias (docs/observacao-5-dias.md)
+python scripts/run_agent.py --symbol BTC/USD           # observation by default: decides and logs, opens no positions
+python scripts/run_telegram_bot.py                     # ONE instance per bot; exits if there is a webhook or another consumer
+docker compose --profile telegram up -d                # the same in containers, with Atlas (no local MongoDB)
+python scripts/observation_report.py --dias 5          # report of the five-day test (docs/observacao-5-dias.md)
 ```
 
-## Documentação
+## Documentation
 
-| Documento | Conteúdo |
+The documents below are in Portuguese.
+
+| Document | Contents |
 |---|---|
-| [RELATORIO_FASE3.md](RELATORIO_FASE3.md) | **Relatório da fase 3: integração, hipóteses H1, H2 e H3, conclusões e recomendações** |
-| [RELATORIO.md](RELATORIO.md) | Relatório da fase 2: problemas, correções, testes, resultados, estado e próximos passos |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Camadas, fluxo treino/inferência, regras garantidas pelos testes |
-| [REQUIREMENTS.md](REQUIREMENTS.md) | Requisitos e estado |
-| [ROADMAP.md](ROADMAP.md) | Fases, hipóteses seguintes e dependências |
-| [SECURITY.md](SECURITY.md) | Princípios de segurança |
-| [SAAS_ARCHITECTURE.md](SAAS_ARCHITECTURE.md) | Multi-tenant, modelos comerciais, enquadramento regulatório a validar |
-| [docs/research-results-fase2.md](docs/research-results-fase2.md) | Leitura dos resultados da fase 2 |
-| [docs/research-results-fase2-tabelas.md](docs/research-results-fase2-tabelas.md) | Todas as tabelas (geradas) |
-| [docs/mongodb.md](docs/mongodb.md) | Coleções, índices e o que falta para o Atlas |
-| [docs/data-sources.md](docs/data-sources.md) | Fontes e corretoras verificadas |
-| [docs/gcp-costs.md](docs/gcp-costs.md) | Arquitetura GCP e custos por cenário (operação pessoal no projeto da Serafy) |
-| [docs/fase3-integracao.md](docs/fase3-integracao.md) | Resumo da fase 3: Atlas, Telegram, GCP, estado e pendentes |
-| [docs/research-results-h3.md](docs/research-results-h3.md) | Hipótese 3 (volatilidade): pré-registo, resultados e leitura |
-| [docs/observacao-5-dias.md](docs/observacao-5-dias.md) | Programa do teste de observação de cinco dias |
-| [docs/adr/](docs/adr/) | Decisões de arquitetura |
+| [RELATORIO_FASE3.md](RELATORIO_FASE3.md) | **Phase 3 report: integration, hypotheses H1, H2 and H3, conclusions and recommendations** |
+| [RELATORIO.md](RELATORIO.md) | Phase 2 report: problems, fixes, tests, results, status and next steps |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Layers, training/inference flow, rules enforced by the tests |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | Requirements and status |
+| [ROADMAP.md](ROADMAP.md) | Phases, next hypotheses and dependencies |
+| [SECURITY.md](SECURITY.md) | Security principles |
+| [SAAS_ARCHITECTURE.md](SAAS_ARCHITECTURE.md) | Multi-tenant, business models, regulatory framework to validate |
+| [docs/research-results-fase2.md](docs/research-results-fase2.md) | Reading of the phase 2 results |
+| [docs/research-results-fase2-tabelas.md](docs/research-results-fase2-tabelas.md) | All tables (generated) |
+| [docs/mongodb.md](docs/mongodb.md) | Collections, indexes and what is missing for Atlas |
+| [docs/data-sources.md](docs/data-sources.md) | Verified data sources and brokers |
+| [docs/gcp-costs.md](docs/gcp-costs.md) | GCP architecture and costs per scenario (personal operation in the Serafy project) |
+| [docs/fase3-integracao.md](docs/fase3-integracao.md) | Phase 3 summary: Atlas, Telegram, GCP, status and open items |
+| [docs/research-results-h3.md](docs/research-results-h3.md) | Hypothesis 3 (volatility): pre-registration, results and reading |
+| [docs/observacao-5-dias.md](docs/observacao-5-dias.md) | Programme of the five-day observation test |
+| [docs/adr/](docs/adr/) | Architecture decisions |
